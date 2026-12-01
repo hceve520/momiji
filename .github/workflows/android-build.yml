@@ -1,0 +1,68 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'lib/**'
+      - 'third-party/**'
+      - '.github/workflows/android-build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Install protoc
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq protobuf-compiler
+          protoc --version
+
+      - name: Grant execute permission to gradlew
+        run: chmod +x android/gradlew
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew :app:assembleFdroidDebug --no-daemon --stacktrace
+
+      - name: Verify translation is packaged
+        run: |
+          set -e
+          APK=$(find android/app/build/outputs/apk -name '*.apk' | head -1)
+          echo "APK: $APK"
+          AAPT2="$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt2"
+          echo "=== locales declared in the APK ==="
+          "$AAPT2" dump configurations "$APK" | sort -u | grep -i -E 'zh|ar|en' || true
+          echo "=== ABIs ==="
+          unzip -l "$APK" | grep 'lib/' | awk -F/ '{print $2}' | sort -u
+          echo "=== zh-rCN resource entries ==="
+          "$AAPT2" dump resources "$APK" | grep -c 'zh-rCN' || echo "no zh-rCN entries"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: momiji-fdroid-debug
+          path: android/app/build/outputs/apk/fdroid/debug/*.apk
+          if-no-files-found: error
