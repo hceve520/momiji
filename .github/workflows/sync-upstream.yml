@@ -1,0 +1,67 @@
+name: Sync upstream
+
+# 上游有新提交时，把它们 merge 进 main，然后触发一次构建。
+#
+# 这里必须显式触发构建：用 GITHUB_TOKEN 推送到 main 产生的 push 事件
+# 不会创建新的 workflow 运行（GitHub 用它防止递归触发）。
+# 而 workflow_dispatch 是例外，它总是会创建运行。
+#
+# 只在 Actions 页面手动点「Run workflow」时运行，不会按时间自动同步。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # 推送 merge 结果到 main
+  actions: write # 触发构建 workflow
+
+# 上一次同步还没跑完时，不要叠加
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream/main
+        id: merge
+        run: |
+          set -euo pipefail
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git remote add upstream https://github.com/yazanj082/momiji.git 2>/dev/null || true
+          git fetch --no-tags upstream main
+
+          upstream_sha=$(git rev-parse upstream/main)
+          echo "upstream/main = $upstream_sha"
+
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            echo "Already up to date, nothing to do."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 冲突时这里会失败，这是有意的：宁可报错，也不要自动选一边
+          if ! git merge --no-edit "$upstream_sha"; then
+            echo "::error::Merge conflict with upstream. Resolve it locally."
+            git merge --abort || true
+            exit 1
+          fi
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push to main
+        if: steps.merge.outputs.changed == 'true'
+        run: git push origin HEAD:main
+
+      - name: Trigger build
+        if: steps.merge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run android-build.yml --ref main
