@@ -11,8 +11,12 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/takion.pb"
 set(SOURCE_FILES "${CMAKE_CURRENT_BINARY_DIR}/takion.pb.c")
 set(HEADER_FILES "${CMAKE_CURRENT_BINARY_DIR}/takion.pb.h")
 
-if(UNIX AND IS_ABSOLUTE "${PROTOC}")
+if(IS_ABSOLUTE "${PROTOC}" AND NOT CMAKE_HOST_WIN32)
 	# make sure protoc is in PATH when invoking the generator below, which needs it.
+	# Only done where a ':' separator works: on a Windows host $ENV{PATH} is a CMake
+	# list, so passing it through -E env splits it and breaks paths containing spaces.
+	# It is not needed there either, as find_program above only succeeds when protoc
+	# is already on the PATH that the generator inherits.
 	get_filename_component(PROTOC_PATH "${PROTOC}" DIRECTORY)
 	set(GEN_PREFIX "${CMAKE_COMMAND}" -E env "PATH=${PROTOC_PATH}:$ENV{PATH}")
 else()
