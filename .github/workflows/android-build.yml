@@ -9,6 +9,8 @@ on:
       - 'lib/**'
       - 'third-party/**'
       - '.github/workflows/android-build.yml'
+      # Not code, but a change here can only be verified by a build, and one is cheap
+      - '.github/workflows/sync-upstream.yml'
 
 jobs:
   build:
