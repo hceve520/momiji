@@ -64,4 +64,7 @@ jobs:
         if: steps.merge.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # gh looks for the workflow in the 'upstream' remote when there is one, as on a fork.
+          # Say the repository instead, or it asks about yazanj082/momiji, which has no workflows.
+          GH_REPO: ${{ github.repository }}
         run: gh workflow run android-build.yml --ref main
