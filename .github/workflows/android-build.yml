@@ -55,6 +55,25 @@ jobs:
       - name: Grant execute permission to gradlew
         run: chmod +x android/gradlew
 
+      # A runner's own debug keystore is made fresh each time, so every build would sign with a
+      # different certificate and could not update the last one. Sign with a fixed one instead,
+      # kept in a secret (base64, since secrets hold text). build.gradle already picks it up from
+      # local.properties, which is gitignored; all four keys are needed for it to apply.
+      - name: Use the fixed debug keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+          {
+            echo "chiakiKeystore=$RUNNER_TEMP/debug.keystore"
+            echo "chiakiKeystorePW=android"
+            echo "chiakiKeyAlias=androiddebugkey"
+            echo "chiakiKeyPW=android"
+          } >> android/local.properties
+          echo "Signing with the fixed debug keystore"
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew :app:assembleFdroidDebug --no-daemon --stacktrace
@@ -71,6 +90,14 @@ jobs:
           unzip -l "$APK" | grep 'lib/' | awk -F/ '{print $2}' | sort -u
           echo "=== zh-rCN resource entries ==="
           "$AAPT2" dump resources "$APK" | grep -c 'zh-rCN' || echo "no zh-rCN entries"
+
+      # Says which certificate the APK is signed with, so a silent fall back to the runner's own
+      # throwaway keystore shows up here instead of as an install failure on a device later
+      - name: Show the signing certificate
+        run: |
+          APK=$(find android/app/build/outputs/apk -name '*.apk' | head -1)
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -i 'SHA-256 digest'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
