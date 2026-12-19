@@ -107,6 +107,9 @@
     <string name="psn_sign_in_done">已填入账户 ID</string>
     <string name="action_try_again">重试</string>
     <string name="action_psn_sign_in_finish">回到 Momiji 完成</string>
+    <string name="action_psn_sign_in_in_app">没有叶子按钮？在 Momiji 内登录</string>
+    <string name="internet_play_sign_in_in_app">在 Momiji 内登录</string>
+    <string name="internet_play_sign_in_in_app_summary">如果登录后浏览器页面没有显示叶子按钮</string>
     <string name="psn_sign_in_not_finished">请先登录，然后在显示 "redirect" 的页面上点击叶子按钮。</string>
     <string name="psn_sign_in_signing_in">正在登录…</string>
     <string name="psn_sign_in_failed_internet_play">登录失败</string>
@@ -283,6 +286,8 @@
     <string name="key_dpad_right">方向键右</string>
     <string name="preferences_rumble_enabled_title">振动</string>
     <string name="preferences_rumble_enabled_summary">让已连接的手柄振动（未使用手柄时回退到设备本身）</string>
+    <string name="preferences_rumble_device_fallback_title">在本设备上振动</string>
+    <string name="preferences_rumble_device_fallback_summary">当手柄无法振动时，改用本设备自身的马达。适用于 Retroid Pocket 这类内置手柄没有 Android 可用马达的掌机</string>
     <string name="preferences_test_rumble_title">测试手柄振动</string>
     <string name="preferences_test_rumble_summary">让已连接的手柄振动，并显示此设备是否支持它们的振动</string>
     <string name="test_rumble_no_controllers">未连接游戏手柄。</string>
@@ -291,7 +296,7 @@
         <item quantity="other">%d 个振动马达</item>
     </plurals>
     <string name="test_rumble_unsupported_note">若 Android 未暴露手柄的振动马达，该手柄在任何应用中都无法在此设备上振动。这取决于设备的系统软件和手柄固件。</string>
-    <string name="rumble_controller_cannot_vibrate">主机发送了振动，但此设备未向 %1$s 提供振动支持</string>
+    <string name="rumble_controller_cannot_vibrate">主机发送了振动，但此设备未向 %1$s 提供振动支持。可在设置中开启「在本设备上振动」，改用本设备自身的马达。</string>
     <string name="preferences_motion_enabled_title">体感</string>
     <string name="preferences_motion_enabled_summary">使用手柄的体位传感器（DualSense、DualShock 4），没有则使用设备自身的传感器</string>
     <string name="preferences_home_screen_title">开机即启动</string>

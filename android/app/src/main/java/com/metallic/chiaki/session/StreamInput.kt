@@ -315,13 +315,46 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			lastControllerDeviceId = event.deviceId
 	}
 
+	/**
+	 * Linux scan codes of the gamepad buttons (include/uapi/linux/input-event-codes.h).
+	 * Sony controllers report their face buttons as BTN_SOUTH/EAST/NORTH/WEST, and what Android
+	 * key code that becomes depends on the key layout file the system has: the DualSense one
+	 * (Vendor_054c_Product_0ce6.kl) gives A/B/Y/X, but a system without it (e.g. a TV that only
+	 * ships the DualShock 4 layout) falls back to Generic.kl, which is in Xbox order and turns
+	 * BTN_NORTH (triangle) into BUTTON_X and BTN_WEST (square) into BUTTON_Y.
+	 * Mapping the scan code to the key code a proper Sony layout gives makes the settings below
+	 * (per-controller mapping, swapped face buttons) work whatever key layout the system has.
+	 */
+	private val sonyScanCodeKeyCodes = mapOf(
+		SCANCODE_BTN_SOUTH to KeyEvent.KEYCODE_BUTTON_A,   // Cross
+		SCANCODE_BTN_EAST to KeyEvent.KEYCODE_BUTTON_B,    // Circle
+		SCANCODE_BTN_NORTH to KeyEvent.KEYCODE_BUTTON_Y,   // Triangle
+		SCANCODE_BTN_WEST to KeyEvent.KEYCODE_BUTTON_X,    // Square
+		SCANCODE_BTN_TL to KeyEvent.KEYCODE_BUTTON_L1,
+		SCANCODE_BTN_TR to KeyEvent.KEYCODE_BUTTON_R1,
+		SCANCODE_BTN_TL2 to KeyEvent.KEYCODE_BUTTON_L2,
+		SCANCODE_BTN_TR2 to KeyEvent.KEYCODE_BUTTON_R2,
+		SCANCODE_BTN_SELECT to KeyEvent.KEYCODE_BUTTON_SELECT,
+		SCANCODE_BTN_START to KeyEvent.KEYCODE_BUTTON_START,
+		SCANCODE_BTN_MODE to KeyEvent.KEYCODE_BUTTON_MODE,
+		SCANCODE_BTN_THUMBL to KeyEvent.KEYCODE_BUTTON_THUMBL,
+		SCANCODE_BTN_THUMBR to KeyEvent.KEYCODE_BUTTON_THUMBR
+	)
+
+	private fun isSonyController(deviceId: Int) =
+		InputDevice.getDevice(deviceId)?.vendorId == VENDOR_ID_SONY
+
 	fun dispatchKeyEvent(event: KeyEvent): Boolean
 	{
 		//Log.i("StreamSession", "key event $event")
 		if(event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP)
 			return false
 
-		val keyCode = event.keyCode
+		// Sony controllers: take the key code from the scan code, see sonyScanCodeKeyCodes
+		val keyCode = if(isSonyController(event.deviceId))
+			sonyScanCodeKeyCodes[event.scanCode] ?: event.keyCode
+		else
+			event.keyCode
 		val action = event.action == KeyEvent.ACTION_DOWN
 		val profile = inputProfile(event.deviceId)
 
@@ -378,9 +411,11 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			{
 				// No dedicated trigger axes: one of Z/RZ or RX/RY is the right stick, the other the triggers
 				!hasTriggerAxes && hasZ && hasRxRy ->
-					if(device.vendorId == VENDOR_ID_SONY)
+					if(device.vendorId == VENDOR_ID_SONY && !isDualSense(device))
 						AxisLayout(MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, intArrayOf(MotionEvent.AXIS_RX), intArrayOf(MotionEvent.AXIS_RY))
 					else
+						// Includes the DualSense with the generic key layout (no Vendor_054c_Product_0ce6.kl):
+						// the kernel driver reports the right stick on RX/RY and the triggers on Z/RZ
 						AxisLayout(MotionEvent.AXIS_RX, MotionEvent.AXIS_RY, intArrayOf(MotionEvent.AXIS_Z), intArrayOf(MotionEvent.AXIS_RZ))
 				!hasZ && hasRxRy ->
 					AxisLayout(MotionEvent.AXIS_RX, MotionEvent.AXIS_RY, defaultAxisLayout.leftTriggers, defaultAxisLayout.rightTriggers)
@@ -388,6 +423,9 @@ class StreamInput(val context: Context, val preferences: Preferences)
 			}
 		}
 	}
+
+	private fun isDualSense(device: InputDevice) =
+		device.vendorId == VENDOR_ID_SONY && (device.productId == PRODUCT_DUALSENSE || device.productId == PRODUCT_DUALSENSE_EDGE)
 
 	/**
 	 * Drops cached information about a controller that was disconnected or reconfigured.
@@ -566,6 +604,23 @@ class StreamInput(val context: Context, val preferences: Preferences)
 	companion object
 	{
 		private const val VENDOR_ID_SONY = 0x054c
+		private const val PRODUCT_DUALSENSE = 0x0ce6
+		private const val PRODUCT_DUALSENSE_EDGE = 0x0df2
+
+		// Linux BTN_* scan codes (include/uapi/linux/input-event-codes.h)
+		private const val SCANCODE_BTN_SOUTH = 0x130
+		private const val SCANCODE_BTN_EAST = 0x131
+		private const val SCANCODE_BTN_NORTH = 0x133
+		private const val SCANCODE_BTN_WEST = 0x134
+		private const val SCANCODE_BTN_TL = 0x136
+		private const val SCANCODE_BTN_TR = 0x137
+		private const val SCANCODE_BTN_TL2 = 0x138
+		private const val SCANCODE_BTN_TR2 = 0x139
+		private const val SCANCODE_BTN_SELECT = 0x13a
+		private const val SCANCODE_BTN_START = 0x13b
+		private const val SCANCODE_BTN_MODE = 0x13c
+		private const val SCANCODE_BTN_THUMBL = 0x13d
+		private const val SCANCODE_BTN_THUMBR = 0x13e
 
 		private val MENU_COMBO = ControllerState.BUTTON_L1 or ControllerState.BUTTON_R1 or
 				ControllerState.BUTTON_OPTIONS or ControllerState.BUTTON_SHARE
